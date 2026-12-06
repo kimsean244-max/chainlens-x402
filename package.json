@@ -1,0 +1,26 @@
+{
+  "name": "chainlens-x402",
+  "version": "1.0.0",
+  "description": "ChainLens — pay-per-call on-chain read API for AI agents (x402, USDC on Base)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node test/test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@x402/core": "^2.33.0",
+    "@x402/evm": "^2.33.0",
+    "@x402/express": "^2.33.0",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "viem": "^2.58.10"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  }
+}
