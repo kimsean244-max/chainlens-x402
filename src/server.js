@@ -229,6 +229,10 @@ const resourceServer = new x402ResourceServer(facilitatorClient)
 // ---------- app ----------
 const app = express();
 app.disable("x-powered-by");
+// Behind Railway's TLS-terminating proxy: without this, req.protocol is
+// "http" and the x402 payment-required resource.url is advertised as http://
+// even though the endpoint is served over https (flagged by x402 Doctor).
+app.set("trust proxy", 1);
 app.use(express.json());
 
 // Free routes (registered before the payment middleware; unlisted routes are never charged)
