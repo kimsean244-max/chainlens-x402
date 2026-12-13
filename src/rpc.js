@@ -5,7 +5,7 @@ export const CHAINS = {
   base: {
     chainId: 8453,
     name: "Base",
-    rpc: "https://mainnet.base.org",
+    rpc: "https://base-rpc.publicnode.com",
     nativeSymbol: "ETH",
     explorer: "https://basescan.org",
   },

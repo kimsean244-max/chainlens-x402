@@ -234,6 +234,15 @@ app.disable("x-powered-by");
 // even though the endpoint is served over https (flagged by x402 Doctor).
 app.set("trust proxy", 1);
 app.use(express.json());
+// CORS for browser agents: they must be able to read the 402 quote headers.
+app.use((_req, res, next) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader(
+    "Access-Control-Expose-Headers",
+    "PAYMENT-REQUIRED, PAYMENT-RESPONSE",
+  );
+  next();
+});
 
 // Free routes (registered before the payment middleware; unlisted routes are never charged)
 app.get("/", (_req, res) => {
@@ -268,6 +277,76 @@ app.get("/.well-known/x402", (_req, res) => {
 });
 
 app.get("/openapi.json", (_req, res) => res.json(buildOpenApi()));
+
+// true402-style service manifest (also usable by other registries)
+app.get("/.well-known/x402-service.json", (req, res) => {
+  const origin = `${req.protocol}://${req.get("host")}`;
+  res.json({
+    x402: "1.0",
+    name: SERVICE_NAME,
+    description:
+      "Pay-per-call on-chain read API for AI agents: ERC-20 metadata, wallet balances, contract/proxy checks, gas prices and tx status across Base, Ethereum, Polygon, Arbitrum, Optimism and BSC. USDC over x402, no account or API key.",
+    capabilities: [
+      "crypto",
+      "onchain-data",
+      "token-metadata",
+      "wallet-balance",
+      "gas",
+      "tx-status",
+      "contract-check",
+    ],
+    pricing: { currency: "USDC", base: "0.001", unit: "request" },
+    payment: {
+      address: PAY_TO,
+      chain: "base-mainnet",
+      facilitator: FACILITATOR_URL,
+    },
+    endpoint: `${origin}/v1/gas`,
+    endpoints: Object.entries(routes).map(([route, cfg]) => {
+      const [method, path] = route.split(" ");
+      return { method, path, price: cfg.accepts[0].price, description: cfg.description };
+    }),
+    contact: CONTACT_EMAIL,
+  });
+});
+
+// llms.txt — plain-text summary for LLM/agent discovery
+app.get("/llms.txt", (req, res) => {
+  const origin = `${req.protocol}://${req.get("host")}`;
+  const lines = Object.entries(routes).map(([route, cfg]) => {
+    const [method, path] = route.split(" ");
+    return `- ${method} ${origin}${path} — ${cfg.accepts[0].price}/call — ${cfg.description}`;
+  });
+  res
+    .type("text/plain")
+    .send(
+      [
+        "# ChainLens",
+        "",
+        "Pay-per-call on-chain read API for AI agents. Paid in USDC on Base over the x402 protocol (exact scheme) — no account, no API key. An unpaid request returns HTTP 402 with payment terms in the PAYMENT-REQUIRED header; sign the EIP-3009 authorization and retry with PAYMENT-SIGNATURE.",
+        "",
+        `Pay to: ${PAY_TO} (USDC on Base, eip155:8453)`,
+        `OpenAPI: ${origin}/openapi.json`,
+        `Discovery: ${origin}/.well-known/x402`,
+        `Contact: ${CONTACT_EMAIL}`,
+        "",
+        "## Paid endpoints",
+        ...lines,
+        "",
+        "Chains: base, ethereum, polygon, arbitrum, optimism, bsc (pass ?chain=).",
+        "Example: GET /v1/gas?chain=base",
+        "",
+      ].join("\n")
+    );
+});
+
+// 402 Index domain verification: serves only the SHA-256 hash issued by
+// POST https://402index.io/api/v1/claim, set via env at deploy time.
+app.get("/.well-known/402index-verify.txt", (_req, res) => {
+  const hash = process.env.INDEX402_VERIFY_HASH;
+  if (!hash) return res.status(404).type("text/plain").send("not configured");
+  res.type("text/plain").send(hash);
+});
 
 // Payment middleware (charges only the routes listed above)
 app.use(paymentMiddleware(routes, resourceServer));
